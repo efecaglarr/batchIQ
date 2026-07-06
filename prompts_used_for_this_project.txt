@@ -1,0 +1,160 @@
+Build a complete, production-quality waitlist landing page for "[PRODUCT NAME]" —
+an AI tool that reads batch/quality Excel files from small-to-mid manufacturers
+and generates plain-language quality analysis (batch risk trends, parameter
+correlations, exportable reports) — with zero ERP/MES integration required.
+
+═══════════════════════════════════════════
+CONTEXT (do not skip — this shapes every copy decision)
+═══════════════════════════════════════════
+Target user: plant manager, quality engineer, or owner at a batch-production
+SME (chemical, textile, or food manufacturing, roughly 20-500 employees) who
+currently tracks batch quality data in Excel and has no ERP, no data science
+staff, and no budget for enterprise platforms (SAP QM, Sight Machine, SAS).
+They are skeptical of generic "AI for business" pitches — they've seen too
+many. Credibility comes from specificity (batch, sensor parameters, KABUL/RED-
+style accept/reject outcomes), not from AI buzzwords.
+
+Competitive landscape to differentiate against (bake this into the copy,
+don't state it explicitly): enterprise tools require ERP integration and
+months of setup; this product works directly off the Excel they already have,
+deployable in days.
+
+═══════════════════════════════════════════
+TECH STACK — decide once, be consistent throughout
+═══════════════════════════════════════════
+- Next.js 14+ (App Router), TypeScript, strict mode on
+- Tailwind CSS (no component library unless you use shadcn/ui deliberately —
+  if you do, say so explicitly in the README)
+- Postgres for storage (assume Railway or Supabase — pick ONE, name it in
+  README, provide the exact schema/migration SQL)
+- API route(s) using Next.js route handlers, not a separate backend
+- Deployed target: Vercel (frontend) — note if the DB choice requires a
+  different host for the database itself
+- Zod for input validation on both client and server
+- No auth needed for v1 — this is a public capture form only
+
+═══════════════════════════════════════════
+DATA MODEL
+═══════════════════════════════════════════
+Table: waitlist_signups
+  - id (uuid, pk)
+  - email (text, unique, not null)
+  - company_name (text, nullable)
+  - industry (enum: 'chemical' | 'textile' | 'food' | 'other', nullable)
+  - company_size (enum: '1-20' | '21-50' | '51-200' | '200+', nullable)
+  - source (text, nullable — capture UTM/referrer if present)
+  - created_at (timestamptz, default now())
+
+Provide the exact CREATE TABLE SQL and a migration file, not just a
+description.
+
+═══════════════════════════════════════════
+PAGE STRUCTURE (build all sections, in this order)
+═══════════════════════════════════════════
+1. NAV — logo/wordmark (text-based, no fake logo image) + single CTA button
+   that scroll-anchors to the email form
+2. HERO
+   - Headline: state the outcome, not the mechanism (not "AI-powered ML
+     platform" — something like "know which batches will fail before you
+     ship them")
+   - Subhead: one sentence naming the input (their existing Excel files)
+     and the output (a plain-language report)
+   - Primary form: email input + one optional dropdown (industry) + submit
+   - Inline success/error states (see FUNCTIONAL REQUIREMENTS)
+   - A supporting visual: NOT a stock photo — build a simple SVG/illustration
+     or abstracted UI mockup (e.g. a stylized "before: messy spreadsheet /
+     after: clean risk dashboard" visual) directly in code
+3. PROBLEM (3-column or stacked)
+   - Data scattered across spreadsheets with no single source of truth
+   - No early warning before a batch is rejected — you find out after
+   - Hiring a data scientist or buying an ERP isn't realistic at this scale
+4. HOW IT WORKS (3-step, numbered, visual)
+   - Step 1: Upload your existing batch/quality Excel — no reformatting
+   - Step 2: The system profiles your data and flags patterns tied to
+     past rejections
+   - Step 3: Get a plain-language report — what's driving risk, which
+     batches to watch
+5. WHO IT'S FOR
+   - Explicitly list: chemical, textile, food batch manufacturers
+   - Explicitly state: "No ERP. No IT team. No new hires."
+   - One line addressing skepticism: this isn't generic BI, it's built
+     around batch/accept-reject data specifically
+6. SOCIAL PROOF / CREDIBILITY PLACEHOLDER
+   - Since there are no customers yet, do NOT fabricate logos or testimonials.
+     Instead build a "Built on real production data" section referencing
+     that the approach is validated on real batch classification work —
+     leave a clearly marked {{CASE_STUDY_PLACEHOLDER}} comment where a
+     real case study can be dropped in later
+7. SECOND CTA — repeat the email form, shorter framing ("Get early access")
+8. FAQ (accordion, at least 4 items) — anticipate: "Do I need to change
+   my Excel format?", "Is my data secure?", "What industries do you support?",
+   "When can I get access?"
+9. FOOTER — minimal, no fake social links, just copyright + contact email
+   placeholder
+
+═══════════════════════════════════════════
+DESIGN DIRECTION
+═══════════════════════════════════════════
+- Before writing any component, read
+  /mnt/skills/public/frontend-design/SKILL.md and apply its guidance —
+  explicitly avoid the generic "indigo gradient + Inter font + rounded-2xl
+  card" AI-startup template look
+- This should feel industrial and credible, like something a plant manager
+  would trust — think engineering/technical polish, not consumer-app cute
+- Pick ONE theme (dark or light) deliberately and justify the choice in a
+  one-line code comment
+- Use a real typographic pairing (not just default sans for everything) —
+  pick a distinctive but readable heading font
+- Fully responsive: test breakpoints mentally for mobile (375px),
+  tablet (768px), desktop (1440px) — no horizontal scroll, no cramped
+  touch targets
+- Motion: subtle only (fade/slide on scroll is fine), nothing gimmicky
+
+═══════════════════════════════════════════
+FUNCTIONAL REQUIREMENTS
+═══════════════════════════════════════════
+- Client-side validation: email format, required field only on email
+- Server-side validation: re-validate with Zod, never trust client input
+- On submit:
+  - POST to /api/waitlist
+  - Insert row; on unique constraint violation (duplicate email), still
+    return success (don't leak whether the email already existed)
+  - Rate-limit by IP (simple in-memory or edge-based limiter is fine for v1
+    — note the limitation in README if it won't survive multiple server
+    instances)
+  - Show inline success state replacing the form ("You're on the list —
+    we'll reach out when we open access.") — no page reload, no modal
+  - Show inline error state on network/server failure, allow retry
+- No console errors, no unused imports, no TODO comments left in shipped
+  code — if something is genuinely deferred, put it in the README as a
+  "Known limitations / v2 ideas" section instead
+
+═══════════════════════════════════════════
+QUALITY BAR / SELF-CHECK BEFORE FINISHING
+═══════════════════════════════════════════
+Before presenting the final result, verify:
+- [ ] `npm run build` succeeds with no type errors
+- [ ] The email form works end-to-end against the real DB schema provided
+- [ ] No hardcoded secrets — all config via env vars, `.env.example` provided
+      with every variable name (no real values)
+- [ ] Lighthouse-reasonable: no massive unoptimized images, no layout shift
+      from missing image dimensions
+- [ ] Copy has been read once for tone — nothing that sounds like generic
+      AI-startup marketing filler ("revolutionize," "unlock the power of,"
+      "seamless synergy")
+- [ ] Mobile view checked for the hero and form specifically, since that's
+      the conversion point
+
+═══════════════════════════════════════════
+DELIVERABLE
+═══════════════════════════════════════════
+1. Full working Next.js app, runnable locally with `npm run dev`
+2. `schema.sql` or migration file with the exact table definition
+3. `.env.example`
+4. README covering: setup steps, DB provisioning (Railway/Supabase, whichever
+   you chose), how to run locally, how to deploy to Vercel, and a "Known
+   limitations / v2 ideas" section
+5. Do not ask me clarifying questions mid-build — where something is
+   ambiguous, make the most defensible decision, implement it, and note the
+   assumption in the README under a "Decisions made" section instead of
+   pausing.

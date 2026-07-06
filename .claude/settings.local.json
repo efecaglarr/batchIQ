@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//mnt/skills/public/frontend-design/**)",
+      "Bash(npm --version)"
+    ],
+    "ignore": [
+      "Read(prompts_used_for_this_project.txt)"
+    ]
+  }
+}
