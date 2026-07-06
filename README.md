@@ -26,7 +26,16 @@ Excel files from SME manufacturers and produces plain-language quality risk repo
    # fill in DATABASE_URL
    ```
 
-3. **Run locally**
+3. **Email (optional, Resend)**
+   - Create a free account at [resend.com](https://resend.com), get an API key.
+   - Set `RESEND_API_KEY`. Set `EMAIL_FROM` once a sending domain is verified
+     in Resend (until then falls back to the shared `onboarding@resend.dev`
+     test sender). Set `CONTACT_NOTIFY_EMAIL` to get contact-form messages
+     forwarded to an inbox.
+   - Without `RESEND_API_KEY`, sends are skipped (logged only) — signups and
+     contact messages still save to the DB either way.
+
+4. **Run locally**
    ```bash
    npm install
    npm run dev
@@ -43,8 +52,11 @@ Excel files from SME manufacturers and produces plain-language quality risk repo
 
 1. Push this directory to a Git repository.
 2. Import the repo in Vercel (framework preset: Next.js — auto-detected).
-3. Add the `DATABASE_URL` environment variable (the Supabase pooler URL).
-4. Deploy. No other configuration needed.
+3. Add the `DATABASE_URL` environment variable (the Supabase pooler URL). Run
+   `schema.sql` against that database first — every insert 500s until the
+   tables exist.
+4. Optionally add `RESEND_API_KEY`, `EMAIL_FROM`, `CONTACT_NOTIFY_EMAIL`.
+5. Deploy.
 
 Note: Vercel hosts only the Next.js app. The database stays on Supabase — Vercel
 does not host Postgres itself.
@@ -59,7 +71,8 @@ does not host Postgres itself.
 
 Returns `201 {"ok":true}` on success (including duplicate emails — existence is
 never leaked), `400` on validation failure, `429` when rate-limited, `500` on
-DB failure.
+DB failure. On a genuine new signup (not a duplicate), sends a confirmation
+email via Resend — see `lib/email.ts`.
 
 `POST /api/contact` — JSON body:
 
@@ -68,7 +81,8 @@ DB failure.
 ```
 
 Stores the message in `contact_messages`. Same status codes and rate limiter
-as `/api/waitlist`.
+as `/api/waitlist`. Sends a receipt email to the sender and, if
+`CONTACT_NOTIFY_EMAIL` is set, forwards the message there.
 
 ## Pages
 
@@ -109,8 +123,9 @@ as `/api/waitlist`.
   10 requests / 10 minutes / IP. On Vercel each serverless instance has its own
   counter and state resets on cold start, so it only blunts naive abuse. v2:
   Upstash Redis or Vercel WAF rules.
-- **No email confirmation / double opt-in.** Anyone can submit any address. v2:
-  send a confirmation link (Resend/Postmark) and add a `confirmed_at` column.
+- **No double opt-in.** Signup sends a confirmation *notice* (Resend), but
+  anyone can submit any address — no click-to-confirm link yet. v2: add a
+  confirmation link and a `confirmed_at` column.
 - **No admin view.** Read signups via the Supabase table editor or SQL. v2: a
   simple authed `/admin` list + CSV export.
 - **No CAPTCHA / honeypot.** Acceptable at pre-launch traffic. v2: honeypot field

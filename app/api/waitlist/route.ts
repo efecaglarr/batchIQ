@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSql } from "@/lib/db";
+import { sendWaitlistConfirmation } from "@/lib/email";
 import { isRateLimited } from "@/lib/rate-limit";
 import { waitlistSignupSchema } from "@/lib/validation";
 
@@ -39,11 +40,12 @@ export async function POST(request: NextRequest) {
 
   const { email, companyName, industry, companySize, source } = parsed.data;
 
+  let inserted = false;
   try {
     const sql = getSql();
     // ON CONFLICT DO NOTHING: a duplicate email is treated as success so
     // the response never reveals whether an address was already signed up.
-    await sql`
+    const result = await sql`
       insert into waitlist_signups (email, company_name, industry, company_size, source)
       values (
         ${email},
@@ -54,12 +56,19 @@ export async function POST(request: NextRequest) {
       )
       on conflict (email) do nothing
     `;
+    inserted = result.count > 0;
   } catch (error) {
     console.error("waitlist insert failed:", error);
     return NextResponse.json(
       { ok: false, error: "Something went wrong on our end. Please try again." },
       { status: 500 },
     );
+  }
+
+  // Only email on a genuine new signup — a resubmit of an existing address
+  // hits ON CONFLICT DO NOTHING and shouldn't re-send the confirmation.
+  if (inserted) {
+    await sendWaitlistConfirmation(email);
   }
 
   return NextResponse.json({ ok: true }, { status: 201 });

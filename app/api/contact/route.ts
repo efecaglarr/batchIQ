@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSql } from "@/lib/db";
+import { sendContactNotification, sendContactReceipt } from "@/lib/email";
 import { isRateLimited } from "@/lib/rate-limit";
 import { contactMessageSchema } from "@/lib/validation";
 
@@ -50,6 +51,11 @@ export async function POST(request: NextRequest) {
       { status: 500 },
     );
   }
+
+  await Promise.all([
+    sendContactReceipt(email),
+    sendContactNotification(email, message),
+  ]);
 
   return NextResponse.json({ ok: true }, { status: 201 });
 }
